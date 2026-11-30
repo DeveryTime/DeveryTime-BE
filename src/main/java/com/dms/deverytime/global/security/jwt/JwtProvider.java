@@ -14,6 +14,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
@@ -89,6 +91,12 @@ public class JwtProvider {
 
         return expiration.toInstant()
                 .atZone(ZoneId.of("Asia/Seoul")).toLocalDateTime();
+    }
+
+    public Duration getRemainingTime(String token){
+        Date expiration = getClaims(token).getExpiration();
+
+        return Duration.between(Instant.now(), expiration.toInstant());
     }
 
     public void validateAccessToken(String token){
