@@ -16,6 +16,20 @@ services:
       retries: 12
       start_period: 60s
 
+  redis:
+    image: redis:7.4
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes --maxmemory-policy noeviction"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   app:
     build:
       context: .
@@ -24,12 +38,17 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8080:8080"
     environment:
       DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-deverytime}
       DB_USERNAME: ${MYSQL_USER:-deverytime}
       DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
       MAIL_HOST: ${MAIL_HOST:?Set MAIL_HOST in .env}
       MAIL_PORT: ${MAIL_PORT:?Set MAIL_PORT in .env}
       MAIL_USERNAME: ${MAIL_USERNAME:?Set MAIL_USERNAME in .env}
@@ -41,3 +60,4 @@ services:
 
 volumes:
   mysql_data:
+  redis_data:
