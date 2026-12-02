@@ -3,7 +3,6 @@ package com.dms.deverytime.domain.auth.infrastructure.redis;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
-
 import java.time.Duration;
 import java.util.Optional;
 
