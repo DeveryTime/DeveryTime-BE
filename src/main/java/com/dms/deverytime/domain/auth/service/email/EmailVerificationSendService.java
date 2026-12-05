@@ -1,24 +1,18 @@
 package com.dms.deverytime.domain.auth.service.email;
 
 import com.dms.deverytime.domain.auth.dto.request.SendEmailVerificationRequest;
-import com.dms.deverytime.domain.auth.entity.EmailVerification;
 import com.dms.deverytime.domain.auth.infrastructure.EmailSender;
 import com.dms.deverytime.domain.auth.infrastructure.redis.EmailVerificationStore;
-import com.dms.deverytime.domain.auth.repository.EmailVerificationRepository;
 import com.dms.deverytime.domain.user.repository.UserRepository;
 import com.dms.deverytime.global.exception.DeveryTimeException;
 import com.dms.deverytime.global.exception.ErrorCode;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
 import java.security.SecureRandom;
 import java.time.Duration;
-import java.time.LocalDateTime;
 
 @Service
-@Transactional
 @RequiredArgsConstructor
 public class EmailVerificationSendService {
 
@@ -40,7 +34,7 @@ public class EmailVerificationSendService {
             throw new DeveryTimeException(ErrorCode.EMAIL_ALREADY_EXISTS);
 
         if (emailVerificationStore.isVerified(email))
-            throw new DeveryTimeException(ErrorCode.EMAIL_ALREADY_EXISTS);
+            throw new DeveryTimeException(ErrorCode.EMAIL_ALREADY_VERIFIED);
 
         if (!emailVerificationStore.tryStartCooldown(email, COOLDOWN_TTL))
             throw new DeveryTimeException(ErrorCode.EMAIL_VERIFICATION_TOO_MANY_REQUESTS);
