@@ -27,6 +27,12 @@ public class EmailVerificationStore {
             end
             return n""", Long.class);
 
+    private static final RedisScript<Long> ISSUE_CODE = RedisScript.of("""
+            redis.call('DEL', KEYS[2])
+            redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
+            return 1
+            """, Long.class);
+
     private final StringRedisTemplate redisTemplate;
 
     private String key(String type, String email){
@@ -34,8 +40,9 @@ public class EmailVerificationStore {
     }
 
     public void issueCode(String email, String code, Duration ttl){
-        redisTemplate.opsForValue().set(key(CODE, email), code, ttl);
-        redisTemplate.delete(key(ATTEMPT, email));
+        redisTemplate.execute(ISSUE_CODE,
+                List.of(key(CODE, email), key(ATTEMPT, email)),
+                code, String.valueOf(ttl.toSeconds()));
     }
 
     public Optional<String> find(String email){
