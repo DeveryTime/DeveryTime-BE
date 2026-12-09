@@ -80,8 +80,4 @@ public class EmailVerificationStore {
         return Boolean.TRUE.equals(redisTemplate.hasKey(key(VERIFIED, email)));
     }
 
-    public void deleteVerified(String email){
-        redisTemplate.delete(key(VERIFIED, email));
-    }
-
 }

@@ -50,7 +50,6 @@ public class SignupService {
                 .build();
 
         userRepository.save(user);
-        emailVerificationStore.deleteVerified(request.email());
     }
 
     public void checkUsername(String username){
