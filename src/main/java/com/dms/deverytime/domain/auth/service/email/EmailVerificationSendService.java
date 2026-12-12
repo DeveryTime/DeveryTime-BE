@@ -48,6 +48,7 @@ public class EmailVerificationSendService {
             emailSender.sendVerificationCode(email, code);
         } catch (MailException e) {
             emailVerificationStore.clearCooldown(email);
+            emailVerificationStore.decreaseRequestCount(email);
             throw e;
         }
 

@@ -27,6 +27,14 @@ public class EmailVerificationStore {
             end
             return n""", Long.class);
 
+    private static final RedisScript<Long> DECR_IF_POSITIVE = RedisScript.of("""
+            local n = redis.call('GET', KEYS[1])
+            if n and tonumber(n) > 0 then
+                return redis.call('DECR', KEYS[1])
+            end
+            return 0
+            """, Long.class);
+
     private static final RedisScript<Long> ISSUE_CODE = RedisScript.of("""
             redis.call('DEL', KEYS[2])
             redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
@@ -83,6 +91,10 @@ public class EmailVerificationStore {
     public long increaseRequestCount(String email, Duration window){
         return redisTemplate.execute(INCR_WITH_TTL,
                 List.of(key(REQUEST, email)), String.valueOf(window.toSeconds()));
+    }
+
+    public void decreaseRequestCount(String email){
+        redisTemplate.execute(DECR_IF_POSITIVE, List.of(key(REQUEST, email)));
     }
 
     public long verifyAndComplete(String email, String inputCode, int maxAttempts,
