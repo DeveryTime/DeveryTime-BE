@@ -7,7 +7,7 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
+import java.util.Objects;
 
 @Component
 @RequiredArgsConstructor
@@ -33,6 +33,31 @@ public class EmailVerificationStore {
             return 1
             """, Long.class);
 
+    private static final RedisScript<Long> VERIFY_AND_COMPLETE = RedisScript.of("""
+            local saved = redis.call('GET', KEYS[1])
+            if not saved then
+                return 0
+            end
+            
+            local n = redis.call('INCR', KEYS[2])
+            if n == 1 then
+                redis.call('EXPIRE', KEYS[2], ARGV[3])
+            end
+            
+            if n > tonumber(ARGV[2]) then
+                return -1
+            end
+            
+            if saved ~= ARGV[1] then
+                return -2
+            end
+            
+            redis.call('SET', KEYS[3], '1', 'EX', ARGV[4])
+            redis.call('DEL', KEYS[1], KEYS[2])
+            
+            return 1
+            """, Long.class);
+
     private final StringRedisTemplate redisTemplate;
 
     private String key(String type, String email){
@@ -43,11 +68,6 @@ public class EmailVerificationStore {
         redisTemplate.execute(ISSUE_CODE,
                 List.of(key(CODE, email), key(ATTEMPT, email)),
                 code, String.valueOf(ttl.toSeconds()));
-    }
-
-    public Optional<String> find(String email){
-        String code = redisTemplate.opsForValue().get(key(CODE, email));
-        return Optional.ofNullable(code);
     }
 
     public boolean tryStartCooldown(String email, Duration ttl){
@@ -65,15 +85,15 @@ public class EmailVerificationStore {
                 List.of(key(REQUEST, email)), String.valueOf(window.toSeconds()));
     }
 
-    public long increaseAttempt(String email, Duration ttl){
-        return redisTemplate.execute(INCR_WITH_TTL,
-                List.of(key(ATTEMPT, email)), String.valueOf(ttl.toSeconds()));
-    }
-
-    public void markVerified(String email, Duration ttl){
-        redisTemplate.opsForValue().set(key(VERIFIED, email), "1", ttl);
-        redisTemplate.delete(key(CODE,  email));
-        redisTemplate.delete(key(ATTEMPT, email));
+    public long verifyAndComplete(String email, String inputCode, int maxAttempts,
+                                  Duration attemptsTtl, Duration verifiedTtl) {
+        Long result = redisTemplate.execute(
+                VERIFY_AND_COMPLETE,
+                List.of(key(CODE, email), key(ATTEMPT, email), key(VERIFIED, email)),
+                inputCode, String.valueOf(maxAttempts),
+                String.valueOf(attemptsTtl.toSeconds()), String.valueOf(verifiedTtl.toSeconds())
+        );
+        return Objects.requireNonNull(result, "verifyAndComplete script returned null");
     }
 
     public boolean isVerified(String email){

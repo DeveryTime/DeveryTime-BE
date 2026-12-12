@@ -5,9 +5,11 @@ import com.dms.deverytime.domain.auth.infrastructure.redis.EmailVerificationStor
 import com.dms.deverytime.global.exception.DeveryTimeException;
 import com.dms.deverytime.global.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import java.time.Duration;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class EmailVerificationVerifyService {
@@ -25,18 +27,18 @@ public class EmailVerificationVerifyService {
         if (emailVerificationStore.isVerified(email))
             throw new DeveryTimeException(ErrorCode.EMAIL_ALREADY_VERIFIED);
 
-        String savedCode = emailVerificationStore.find(email)
-                .orElseThrow(() -> new DeveryTimeException(ErrorCode.VERIFICATION_CODE_EXPIRED));
+        int result = Math.toIntExact(emailVerificationStore.verifyAndComplete(
+                email, request.code(), MAX_ATTEMPTS, CODE_TTL, VERIFIED_TTL));
 
-        if (emailVerificationStore.increaseAttempt(email, CODE_TTL) > MAX_ATTEMPTS)
-            throw new DeveryTimeException(ErrorCode.VERIFICATION_ATTEMPT_EXCEEDED);
-
-        validateCode(savedCode, request.code());
-        emailVerificationStore.markVerified(email, VERIFIED_TTL);
-    }
-
-    private void validateCode(String savedCode, String code){
-        if (!savedCode.equals(code))
-            throw new DeveryTimeException(ErrorCode.INVALID_VERIFICATION_CODE);
+        switch (result) {
+            case 1 -> { }
+            case 0 -> throw new DeveryTimeException(ErrorCode.VERIFICATION_CODE_EXPIRED);
+            case -1 -> throw new DeveryTimeException(ErrorCode.VERIFICATION_ATTEMPT_EXCEEDED);
+            case -2 -> throw new DeveryTimeException(ErrorCode.INVALID_VERIFICATION_CODE);
+            default -> {
+                log.error("Unexpected verify result: {}", result);
+                throw new DeveryTimeException(ErrorCode.INTERNAL_SERVER_ERROR);
+            }
+        }
     }
 }
