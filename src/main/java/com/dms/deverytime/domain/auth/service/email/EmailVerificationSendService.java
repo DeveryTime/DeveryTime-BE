@@ -1,81 +1,57 @@
 package com.dms.deverytime.domain.auth.service.email;
 
 import com.dms.deverytime.domain.auth.dto.request.SendEmailVerificationRequest;
-import com.dms.deverytime.domain.auth.entity.EmailVerification;
 import com.dms.deverytime.domain.auth.infrastructure.EmailSender;
-import com.dms.deverytime.domain.auth.repository.EmailVerificationRepository;
+import com.dms.deverytime.domain.auth.infrastructure.redis.EmailVerificationStore;
 import com.dms.deverytime.domain.user.repository.UserRepository;
 import com.dms.deverytime.global.exception.DeveryTimeException;
 import com.dms.deverytime.global.exception.ErrorCode;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
 import java.security.SecureRandom;
-import java.time.LocalDateTime;
+import java.time.Duration;
 
 @Service
-@Transactional
 @RequiredArgsConstructor
 public class EmailVerificationSendService {
 
+    private static final Duration CODE_TTL = Duration.ofMinutes(5);
+    private static final Duration COOLDOWN_TTL = Duration.ofMinutes(1);
+    private static final Duration REQUEST_WINDOW = Duration.ofMinutes(10);
+    private static final int MAX_REQUEST = 5;
+
     private final SecureRandom secureRandom = new SecureRandom();
-    private final EmailVerificationRepository emailVerificationRepository;
+    private final EmailVerificationStore emailVerificationStore;
     private final UserRepository userRepository;
     private final EmailSender emailSender;
-    private final EmailVerificationCreateService verificationCreateService;
 
     public void sendEmailVerification(SendEmailVerificationRequest request){
 
-        if (userRepository.existsByEmail(request.email()))
+        String email = request.email();
+
+        if (userRepository.existsByEmail(email))
             throw new DeveryTimeException(ErrorCode.EMAIL_ALREADY_EXISTS);
 
+        if (emailVerificationStore.isVerified(email))
+            throw new DeveryTimeException(ErrorCode.EMAIL_ALREADY_VERIFIED);
+
+        if (!emailVerificationStore.tryStartCooldown(email, COOLDOWN_TTL))
+            throw new DeveryTimeException(ErrorCode.EMAIL_VERIFICATION_TOO_MANY_REQUESTS);
+
+        if (emailVerificationStore.increaseRequestCount(email, REQUEST_WINDOW) > MAX_REQUEST)
+            throw new DeveryTimeException(ErrorCode.TOO_MANY_REQUESTS);
+
         String code = generateCode();
-        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime expiresAt = now.plusMinutes(5);
 
-        boolean verificationExists =
-                emailVerificationRepository.existsByEmail(request.email());
-
-        EmailVerification verification;
-
-        if (verificationExists){
-            verification = emailVerificationRepository
-                    .findByEmailWithLock(request.email())
-                    .orElseThrow(() -> new DeveryTimeException(ErrorCode.EMAIL_VERIFICATION_NOT_FOUND));
-
-            if (verification.isVerified())
-                throw new DeveryTimeException(ErrorCode.EMAIL_ALREADY_VERIFIED);
-
-            validateRequestLimit(verification, now);
-            verification.update(code, expiresAt, now);
+        try {
+            emailSender.sendVerificationCode(email, code);
+        } catch (MailException e) {
+            emailVerificationStore.clearCooldown(email);
+            throw e;
         }
 
-        else {
-            verification = EmailVerification.builder()
-                    .email(request.email())
-                    .code(code)
-                    .expiresAt(expiresAt)
-                    .sentAt(now)
-                    .requestWindowStartedAt(now)
-                    .build();
-
-            try {
-                verificationCreateService.create(verification);
-
-            } catch (DataIntegrityViolationException e) {
-                verification = emailVerificationRepository.findByEmailWithLock(request.email())
-                        .orElseThrow(() -> new DeveryTimeException(ErrorCode.EMAIL_VERIFICATION_NOT_FOUND));
-
-                if (verification.isVerified())
-                    throw new DeveryTimeException(ErrorCode.EMAIL_ALREADY_VERIFIED);
-
-                validateRequestLimit(verification, now);
-                verification.update(code, expiresAt, now);
-            }
-        }
-
-        emailSender.sendVerificationCode(verification.getEmail(), verification.getCode());
+        emailVerificationStore.issueCode(email, code, CODE_TTL);
     }
 
     private String generateCode(){
@@ -83,18 +59,4 @@ public class EmailVerificationSendService {
         return String.format("%06d", code);
     }
 
-    private void validateRequestLimit(EmailVerification verification, LocalDateTime now){
-        if (verification.getSentAt().plusMinutes(1).isAfter(now))
-            throw new DeveryTimeException(ErrorCode.EMAIL_VERIFICATION_TOO_MANY_REQUESTS);
-
-        if (verification.getRequestWindowStartedAt().plusMinutes(10).isBefore(now))
-            verification.resetRequestWindow(now);
-
-        else {
-            if (verification.getRequestCount() >= 5)
-                throw new DeveryTimeException(ErrorCode.TOO_MANY_REQUESTS);
-
-            verification.increaseRequestCount();
-        }
-    }
 }
