@@ -57,6 +57,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MailException.class)
     public ResponseEntity<ErrorResponse> handleMailException(MailException e){
 
+        log.error("메일 발송에 실패했습니다.", e);
         ErrorCode errorCode = ErrorCode.SERVICE_UNAVAILABLE;
         ErrorResponse response = ErrorResponse.of(ErrorData.from(errorCode));
 

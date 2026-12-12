@@ -2,8 +2,7 @@ package com.dms.deverytime.domain.auth.service;
 
 import com.dms.deverytime.domain.auth.dto.request.LoginRequest;
 import com.dms.deverytime.domain.auth.dto.response.TokenResponse;
-import com.dms.deverytime.domain.auth.entity.RefreshToken;
-import com.dms.deverytime.domain.auth.repository.RefreshTokenRepository;
+import com.dms.deverytime.domain.auth.infrastructure.redis.RefreshTokenStore;
 import com.dms.deverytime.domain.user.entity.User;
 import com.dms.deverytime.domain.user.repository.UserRepository;
 import com.dms.deverytime.global.exception.DeveryTimeException;
@@ -20,7 +19,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class LoginService {
 
-    private final RefreshTokenRepository refreshTokenRepository;
+    private final RefreshTokenStore refreshTokenStore;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtProvider jwtProvider;
@@ -39,13 +38,8 @@ public class LoginService {
 
         String refreshTokenHash = refreshTokenHasher.hash(refreshToken);
 
-        RefreshToken token = RefreshToken.builder()
-                .token(refreshTokenHash)
-                .userId(user.getId())
-                .expiresAt(jwtProvider.getExpiration(refreshToken))
-                .build();
-
-        refreshTokenRepository.save(token);
+        refreshTokenStore.save(refreshTokenHash, user.getId(),
+                jwtProvider.getRemainingTime(refreshToken));
 
         return TokenResponse.of(accessToken, refreshToken);
     }

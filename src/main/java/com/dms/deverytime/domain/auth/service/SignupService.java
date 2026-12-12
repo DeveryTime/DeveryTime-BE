@@ -1,8 +1,7 @@
 package com.dms.deverytime.domain.auth.service;
 
 import com.dms.deverytime.domain.auth.dto.request.SignupRequest;
-import com.dms.deverytime.domain.auth.entity.EmailVerification;
-import com.dms.deverytime.domain.auth.repository.EmailVerificationRepository;
+import com.dms.deverytime.domain.auth.infrastructure.redis.EmailVerificationStore;
 import com.dms.deverytime.domain.user.entity.User;
 import com.dms.deverytime.domain.user.repository.UserRepository;
 import com.dms.deverytime.global.exception.DeveryTimeException;
@@ -21,7 +20,7 @@ public class SignupService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final EmailVerificationRepository emailVerificationRepository;
+    private final EmailVerificationStore emailVerificationStore;
 
     public void signup(SignupRequest request){
         if(userRepository.existsByEmail(request.email()))
@@ -38,11 +37,7 @@ public class SignupService {
         if (userRepository.existsBySchoolNumberAndSchoolYear(request.schoolNumber(), schoolYear))
             throw new DeveryTimeException(ErrorCode.SCHOOL_NUMBER_ALREADY_EXISTS);
 
-        EmailVerification verification =
-                emailVerificationRepository.findByEmail(request.email())
-                        .orElseThrow(() -> new DeveryTimeException(ErrorCode.EMAIL_VERIFICATION_NOT_FOUND));
-
-        if (!verification.isVerified())
+        if (!emailVerificationStore.isVerified(request.email()))
             throw new DeveryTimeException(ErrorCode.EMAIL_NOT_VERIFIED);
 
         User user = User.builder()
@@ -55,7 +50,6 @@ public class SignupService {
                 .build();
 
         userRepository.save(user);
-        emailVerificationRepository.delete(verification);
     }
 
     public void checkUsername(String username){

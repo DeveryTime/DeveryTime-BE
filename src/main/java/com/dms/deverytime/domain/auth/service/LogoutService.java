@@ -1,8 +1,7 @@
 package com.dms.deverytime.domain.auth.service;
 
 import com.dms.deverytime.domain.auth.dto.request.LogoutRequest;
-import com.dms.deverytime.domain.auth.entity.RefreshToken;
-import com.dms.deverytime.domain.auth.repository.RefreshTokenRepository;
+import com.dms.deverytime.domain.auth.infrastructure.redis.RefreshTokenStore;
 import com.dms.deverytime.global.exception.DeveryTimeException;
 import com.dms.deverytime.global.exception.ErrorCode;
 import com.dms.deverytime.global.security.jwt.JwtProvider;
@@ -17,18 +16,21 @@ import org.springframework.stereotype.Service;
 public class LogoutService {
 
     private final JwtProvider jwtProvider;
-    private final RefreshTokenRepository refreshTokenRepository;
     private final RefreshTokenHasher refreshTokenHasher;
+    private final RefreshTokenStore refreshTokenStore;
 
     public void logout(LogoutRequest request, Long userId){
 
         jwtProvider.validateRefreshToken(request.refreshToken());
-        String savedRefreshTokenHash = refreshTokenHasher.hash(request.refreshToken());
 
-        RefreshToken savedRefreshToken = refreshTokenRepository
-                .findByTokenAndUserId(savedRefreshTokenHash, userId)
+        String refreshTokenHash = refreshTokenHasher.hash(request.refreshToken());
+
+        Long savedUserId = refreshTokenStore.find(refreshTokenHash)
                 .orElseThrow(() -> new DeveryTimeException(ErrorCode.TOKEN_INVALID));
 
-        refreshTokenRepository.delete(savedRefreshToken);
+        if (!savedUserId.equals(userId))
+            throw new DeveryTimeException(ErrorCode.TOKEN_INVALID);
+
+        refreshTokenStore.delete(refreshTokenHash);
     }
 }
