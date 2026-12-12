@@ -47,8 +47,12 @@ public class EmailVerificationSendService {
         try {
             emailSender.sendVerificationCode(email, code);
         } catch (MailException e) {
-            emailVerificationStore.clearCooldown(email);
-            throw e;
+            try {
+                emailVerificationStore.decreaseRequestCount(email);
+                emailVerificationStore.clearCooldown(email);
+            } catch (RuntimeException recoveryException){
+                e.addSuppressed(recoveryException);
+            } throw e;
         }
 
         emailVerificationStore.issueCode(email, code, CODE_TTL);
