@@ -16,6 +16,7 @@ public enum ErrorCode {
     INVALID_IMAGE_FILE(HttpStatus.BAD_REQUEST, "INVALID_IMAGE_FILE", "올바른 이미지 파일을 업로드해주세요."),
     INVALID_IMAGE_TYPE(HttpStatus.BAD_REQUEST, "INVALID_IMAGE_TYPE", "지원하지 않는 이미지 형식입니다."),
     POST_IMAGE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "POST_IMAGE_LIMIT_EXCEEDED", "게시글 이미지는 최대 3장까지 첨부할 수 있습니다."),
+    SIGNUP_FAILED(HttpStatus.BAD_REQUEST, "SIGNUP_FAILED", "이미 사용 중인 정보가 있습니다. 아이디와 학번을 다시 확인해 주세요."),
 
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "로그인이 필요한 서비스입니다."),
     TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "TOKEN_EXPIRED", "만료된 토큰입니다."),
@@ -34,7 +35,6 @@ public enum ErrorCode {
 
     EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "EMAIL_ALREADY_EXISTS", "이미 사용중인 이메일입니다."),
     USERNAME_ALREADY_EXISTS(HttpStatus.CONFLICT, "USERNAME_ALREADY_EXISTS", "이미 사용중인 아이디입니다."),
-    SCHOOL_NUMBER_ALREADY_EXISTS(HttpStatus.CONFLICT, "SCHOOL_NUMBER_ALREADY_EXISTS", "이미 사용중인 학번입니다."),
     EMAIL_ALREADY_VERIFIED(HttpStatus.CONFLICT, "EMAIL_ALREADY_VERIFIED", "이미 인증된 이메일 입니다."),
     USERNAME_CHANGE_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "USERNAME_CHANGE_LIMIT_EXCEEDED", "아이디는 24시간에 한 번만 변경할 수 있습니다."),
     ALREADY_LIKED(HttpStatus.CONFLICT,"ALREADY_LIKED","이미 좋아요를 누른 게시글입니다."),
