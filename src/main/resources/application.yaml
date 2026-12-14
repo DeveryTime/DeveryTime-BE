@@ -70,5 +70,5 @@ server:
   forward-headers-strategy: native
   tomcat:
     remoteip:
-      internal-proxies: '10\.0\.1\.10'
+      internal-proxies: '10\.0\.1\.10|10\.90\.0\.1'
       remote-ip-header: x-forwarded-for
