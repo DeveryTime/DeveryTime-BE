@@ -67,3 +67,8 @@ cloudinary:
 
 server:
   port: 8080
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      internal-proxies: '10\.0\.1\.10'
+      remote-ip-header: x-forwarded-for
