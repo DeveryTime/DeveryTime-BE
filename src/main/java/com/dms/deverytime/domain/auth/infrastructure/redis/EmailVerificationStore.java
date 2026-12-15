@@ -1,5 +1,6 @@
 package com.dms.deverytime.domain.auth.infrastructure.redis;
 
+import com.dms.deverytime.global.redis.RateLimitCounter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -19,21 +20,6 @@ public class EmailVerificationStore {
     private static final String CODE = "code:";
     private static final String ATTEMPT = "attempt:"; // 코드 입력 횟수
     private static final String VERIFIED = "verified:";
-
-    private static final RedisScript<Long> INCR_WITH_TTL = RedisScript.of("""
-            local n = redis.call('INCR', KEYS[1])
-            if n == 1 then
-                redis.call('EXPIRE', KEYS[1], ARGV[1])
-            end
-            return n""", Long.class);
-
-    private static final RedisScript<Long> DECR_IF_POSITIVE = RedisScript.of("""
-            local n = redis.call('GET', KEYS[1])
-            if n and tonumber(n) > 0 then
-                return redis.call('DECR', KEYS[1])
-            end
-            return 0
-            """, Long.class);
 
     private static final RedisScript<Long> ISSUE_CODE = RedisScript.of("""
             redis.call('DEL', KEYS[2])
@@ -67,6 +53,7 @@ public class EmailVerificationStore {
             """, Long.class);
 
     private final StringRedisTemplate redisTemplate;
+    private final RateLimitCounter rateLimitCounter;
 
     private String key(String type, String email){
         return PREFIX + type + email.trim().toLowerCase(Locale.ROOT);
@@ -89,12 +76,11 @@ public class EmailVerificationStore {
     }
 
     public long increaseRequestCount(String email, Duration window){
-        return redisTemplate.execute(INCR_WITH_TTL,
-                List.of(key(REQUEST, email)), String.valueOf(window.toSeconds()));
+        return rateLimitCounter.increment(key(REQUEST, email), window);
     }
 
     public void decreaseRequestCount(String email){
-        redisTemplate.execute(DECR_IF_POSITIVE, List.of(key(REQUEST, email)));
+        rateLimitCounter.decrement(key(REQUEST, email));
     }
 
     public long verifyAndComplete(String email, String inputCode, int maxAttempts,

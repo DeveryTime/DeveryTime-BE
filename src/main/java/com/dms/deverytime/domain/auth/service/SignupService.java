@@ -23,22 +23,19 @@ public class SignupService {
     private final EmailVerificationStore emailVerificationStore;
 
     public void signup(SignupRequest request){
-        if(userRepository.existsByEmail(request.email()))
-            throw new DeveryTimeException(ErrorCode.EMAIL_ALREADY_EXISTS);
-
-        if (userRepository.existsByUsername(request.username()))
-            throw new DeveryTimeException(ErrorCode.USERNAME_ALREADY_EXISTS);
 
         if (!request.password().equals(request.passwordConfirm()))
             throw new DeveryTimeException(ErrorCode.PASSWORD_MISMATCH);
 
-        int schoolYear = LocalDate.now().getYear();
-
-        if (userRepository.existsBySchoolNumberAndSchoolYear(request.schoolNumber(), schoolYear))
-            throw new DeveryTimeException(ErrorCode.SCHOOL_NUMBER_ALREADY_EXISTS);
-
         if (!emailVerificationStore.isVerified(request.email()))
             throw new DeveryTimeException(ErrorCode.EMAIL_NOT_VERIFIED);
+
+        int schoolYear = LocalDate.now().getYear();
+
+        if (userRepository.existsByEmail(request.email()) ||
+                userRepository.existsByUsername(request.username()) ||
+                userRepository.existsBySchoolNumberAndSchoolYear(request.schoolNumber(), schoolYear))
+            throw new DeveryTimeException(ErrorCode.SIGNUP_FAILED);
 
         User user = User.builder()
                 .email(request.email())

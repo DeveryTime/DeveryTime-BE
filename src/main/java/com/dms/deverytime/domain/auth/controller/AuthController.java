@@ -11,6 +11,7 @@ import com.dms.deverytime.domain.auth.dto.request.SignupRequest;
 import com.dms.deverytime.domain.auth.dto.response.TokenResponse;
 import com.dms.deverytime.global.response.ApiResponse;
 import com.dms.deverytime.global.security.auth.CustomUserDetails;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,7 +21,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
-public class AuthController {
+public class  AuthController {
 
     private final SignupService signupService;
     private final LoginService loginService;
@@ -45,9 +46,11 @@ public class AuthController {
 
     @PostMapping("/login")
     public ApiResponse<TokenResponse> login(
-            @RequestBody @Valid LoginRequest request){
+            @RequestBody @Valid LoginRequest request, HttpServletRequest httpRequest){
 
-        TokenResponse response = loginService.login(request);
+        String clientIp = httpRequest.getRemoteAddr();
+
+        TokenResponse response = loginService.login(request, clientIp);
         return ApiResponse.success(response, "로그인 되었습니다.");
     }
 
